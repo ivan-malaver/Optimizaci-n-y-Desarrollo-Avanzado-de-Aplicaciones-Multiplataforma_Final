@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # =============================================
+  # POSTGRESQL DATABASE
+  # =============================================
+  postgres:
+    image: postgres:15-alpine
+    container_name: ecohome-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: admin123
+      POSTGRES_DB: ecohome_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/sql:/docker-entrypoint-initdb.d
+    restart: unless-stopped
+    networks:
+      - ecohome-network
+
+  # =============================================
+  # BACKEND (NODE.JS + EXPRESS)
+  # =============================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ecohome-backend
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: admin123
+      DB_NAME: ecohome_db
+      JWT_SECRET: ${JWT_SECRET:-mi_clave_secreta_super_segura_2026}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+    networks:
+      - ecohome-network
+
+  # =============================================
+  # FRONTEND (REACT + NGINX)
+  # =============================================
+  frontend:
+    build:
+      context: ./web-react
+      dockerfile: Dockerfile
+    container_name: ecohome-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - ecohome-network
+
+networks:
+  ecohome-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
